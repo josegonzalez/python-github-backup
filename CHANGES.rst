@@ -1,9 +1,33 @@
 Changelog
 =========
 
-0.69.1 (2026-11-27)
+0.69.2 (2026-12-21)
 -------------------
 ------------------------
+- Don't keep partial release asset files after an interrupted download.
+  [Vinil Polepalli]
+- Chore(deps): bump black. [dependabot[bot]]
+
+  Bumps the python-packages group with 1 update: [black](https://github.com/psf/black).
+
+
+  Updates `black` from 26.10.1 to 26.12.0
+  - [Release notes](https://github.com/psf/black/releases)
+  - [Changelog](https://github.com/psf/black/blob/main/CHANGES.md)
+  - [Commits](https://github.com/psf/black/compare/26.10.1...26.12.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: black
+    dependency-version: 26.12.0
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+    dependency-group: python-packages
+  ...
+
+
+0.69.1 (2026-11-27)
+-------------------
 - Add regression test. [Jakub Kuczys]
 - Fix duplicated code that resulted in data getting overridden. [Jakub
   Kuczys]
