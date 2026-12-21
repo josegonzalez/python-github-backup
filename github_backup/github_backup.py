@@ -1256,16 +1256,21 @@ def download_file(url, path, auth, as_app=False, fine=False):
     request.add_header("Accept", "application/octet-stream")
     opener = build_opener(S3HTTPRedirectHandler)
 
+    # Download to a temporary file so an interrupted transfer doesn't leave a
+    # partial file at `path`, which the exists() check above would then keep.
+    temp_path = path + ".temp"
+
     try:
         response = opener.open(request)
 
         chunk_size = 16 * 1024
-        with open(path, "wb") as f:
+        with open(temp_path, "wb") as f:
             while True:
                 chunk = response.read(chunk_size)
                 if not chunk:
                     break
                 f.write(chunk)
+        os.replace(temp_path, path)
     except HTTPError as exc:
         # Gracefully handle 404 responses (and others) when downloading from S3
         logger.warning(
@@ -1286,6 +1291,9 @@ def download_file(url, path, auth, as_app=False, fine=False):
                 url, e.strerror
             )
         )
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
 
 
 def download_attachment_file(url, path, auth, as_app=False, fine=False):
