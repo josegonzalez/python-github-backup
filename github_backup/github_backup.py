@@ -2032,7 +2032,7 @@ def retrieve_repositories(args, authenticated_user):
 
     logger.info("Retrieving repositories")
     paginated = True
-    if args.user == authenticated_user["login"]:
+    if args.user.lower() == (authenticated_user["login"] or "").lower():
         # we must use the /user/repos API to be able to access private repos
         template = "https://{0}/user/repos".format(get_github_api_host(args))
     elif args.as_app and not args.organization:
