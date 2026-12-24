@@ -21,7 +21,7 @@ import time
 import traceback
 from collections.abc import Generator
 from datetime import datetime, timezone
-from http.client import IncompleteRead
+from http.client import HTTPException, IncompleteRead
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
@@ -1240,6 +1240,26 @@ class S3HTTPRedirectHandler(HTTPRedirectHandler):
         return request
 
 
+def save_response(response, path):
+    """Write the response body to path and return its size in bytes.
+
+    Raises HTTPException if the connection closed before the whole body arrived.
+    """
+    size = 0
+    with open(path, "wb") as f:
+        while chunk := response.read(16 * 1024):
+            f.write(chunk)
+            size += len(chunk)
+
+    # read(n) returns b"" rather than raising when the connection closes early.
+    # length is what is left of Content-Length, or None if there wasn't one.
+    if response.length:
+        raise HTTPException(
+            "connection closed with {0} bytes missing".format(response.length)
+        )
+    return size
+
+
 def download_file(url, path, auth, as_app=False, fine=False):
     # Skip downloading release assets if they already exist on disk so we don't redownload on every sync
     if os.path.exists(path):
@@ -1262,14 +1282,7 @@ def download_file(url, path, auth, as_app=False, fine=False):
 
     try:
         response = opener.open(request)
-
-        chunk_size = 16 * 1024
-        with open(temp_path, "wb") as f:
-            while True:
-                chunk = response.read(chunk_size)
-                if not chunk:
-                    break
-                f.write(chunk)
+        save_response(response, temp_path)
         os.replace(temp_path, path)
     except HTTPError as exc:
         # Gracefully handle 404 responses (and others) when downloading from S3
@@ -1289,6 +1302,13 @@ def download_file(url, path, auth, as_app=False, fine=False):
         logger.warning(
             "Skipping download of asset {0} due to socker error: {1}".format(
                 url, e.strerror
+            )
+        )
+    except HTTPException as e:
+        # Gracefully handle connections that close before the end of the file
+        logger.warning(
+            "Skipping download of asset {0} due to incomplete response: {1}".format(
+                url, e
             )
         )
     finally:
@@ -1404,15 +1424,7 @@ def download_attachment_file(url, path, auth, as_app=False, fine=False):
                     metadata["original_filename"] = filename_from_url
 
         # Download file to temporary location
-        chunk_size = 16 * 1024
-        bytes_downloaded = 0
-        with open(temp_path, "wb") as f:
-            while True:
-                chunk = response.read(chunk_size)
-                if not chunk:
-                    break
-                f.write(chunk)
-                bytes_downloaded += len(chunk)
+        bytes_downloaded = save_response(response, temp_path)
 
         # Atomic rename to final location
         os.replace(temp_path, path)
