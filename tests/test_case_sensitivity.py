@@ -1,5 +1,7 @@
 """Tests for case-insensitive username/organization filtering."""
 
+from unittest.mock import patch
+
 import pytest
 
 from github_backup import github_backup
@@ -78,6 +80,16 @@ class TestCaseSensitivity:
         # Should match first 3 (all case variations of same user)
         assert len(filtered) == 3
         assert set(r["name"] for r in filtered) == {"repo1", "repo2", "repo3"}
+
+    def test_retrieve_repositories_case_insensitive_user(self, create_args):
+        """Should list private repositories when the user is typed in another case."""
+        args = create_args(user="iamrodos", include_repository=True, private=True)
+
+        with patch("github_backup.github_backup.retrieve_data") as retrieve_data:
+            retrieve_data.return_value = []
+            github_backup.retrieve_repositories(args, {"login": "Iamrodos"})
+
+        assert retrieve_data.call_args.args[1] == "https://api.github.com/user/repos"
 
 
 if __name__ == "__main__":
