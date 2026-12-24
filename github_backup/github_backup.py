@@ -2408,7 +2408,9 @@ def backup_repositories(args, output_directory, repositories):
                 fetch_repository(
                     repository["name"],
                     # Rebuilt so a long repository clone can't leave it an expired app token
-                    get_github_repo_url(args, repository).replace(".git", ".wiki.git"),
+                    re.sub(
+                        r"\.git$", ".wiki.git", get_github_repo_url(args, repository)
+                    ),
                     os.path.join(repo_cwd, "wiki"),
                     skip_existing=args.skip_existing,
                     bare_clone=args.bare_clone,
