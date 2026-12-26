@@ -1887,7 +1887,9 @@ def download_attachments(
 
     for url in new_urls:
         filename = get_attachment_filename(url)
-        filepath = os.path.join(attachments_dir, filename)
+        # Different attachments can share a filename, so don't overwrite one
+        # that is already saved
+        filepath = resolve_filename_collision(os.path.join(attachments_dir, filename))
 
         if not needs_jwt_workaround(args, repository, url):
             # NORMAL download path

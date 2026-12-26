@@ -219,6 +219,46 @@ class TestFilenameCollision:
             )
             assert result == os.path.join(tmpdir, "manifest_1.json")
 
+    @pytest.mark.parametrize(
+        "filename, expected",
+        [
+            ("report.pdf", {"report.pdf", "report_1.pdf"}),
+            ("manifest.json", {"manifest_1.json", "manifest_2.json"}),
+        ],
+    )
+    def test_same_filename_keeps_every_attachment(
+        self, attachment_test_setup, filename, expected
+    ):
+        """Attachments of one issue that share a filename are all kept."""
+        setup = attachment_test_setup
+        urls = [
+            "https://github.com/user-attachments/files/{0}/{1}".format(n, filename)
+            for n in (1, 2)
+        ]
+
+        def mock_download(url, path, auth, as_app, fine):
+            Path(path).write_text(url)
+            return {"success": True, "url": url}
+
+        with patch(
+            "github_backup.github_backup.download_attachment_file",
+            side_effect=mock_download,
+        ):
+            github_backup.download_attachments(
+                setup["args"],
+                setup["issue_cwd"],
+                {"body": "\n".join(urls)},
+                123,
+                setup["repository"],
+            )
+
+        attachments_dir = Path(setup["issue_cwd"], "attachments", "123")
+        manifest = json.loads((attachments_dir / "manifest.json").read_text())
+        saved_as = {a["url"]: a["saved_as"] for a in manifest["attachments"]}
+        assert set(saved_as.values()) == expected
+        for url in urls:
+            assert (attachments_dir / saved_as[url]).read_text() == url
+
 
 class TestManifestDuplicatePrevention:
     """Test that manifest prevents duplicate downloads (the bug fix)."""
