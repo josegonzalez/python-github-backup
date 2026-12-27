@@ -3242,27 +3242,34 @@ def backup_pulls(args, repo_cwd, repository, repos_template):
     commits_template = _pulls_template + "/{0}/commits"
     reviews_template = _pulls_template + "/{0}/reviews"
     pull_review_errors = False
+    requested_keys = set()
+    if args.include_pull_comments or args.include_everything:
+        requested_keys.update(("comment_regular_data", "comment_data"))
+    if args.include_pull_commits or args.include_everything:
+        requested_keys.add("commit_data")
+    if include_pull_reviews:
+        requested_keys.add("review_data")
 
     for number, pull in list(pulls.items()):
         pull_file = "{0}/{1}.json".format(pulls_cwd, number)
         existing_pull = read_json_file_if_exists(pull_file)
-        needs_review_backfill = (
-            include_pull_reviews
-            and (not existing_pull or "review_data" not in existing_pull)
-        )
 
         if args.incremental_by_files and os.path.isfile(pull_file):
             modified = os.path.getmtime(pull_file)
             modified = datetime.fromtimestamp(modified, timezone.utc).strftime(
                 "%Y-%m-%dT%H:%M:%SZ"
             )
-            if modified > pull["updated_at"] and not needs_review_backfill:
-                logger.info(
-                    "Skipping pull request {0} because it wasn't modified since last backup".format(
-                        number
+            if modified > pull["updated_at"]:
+                if requested_keys.issubset(existing_pull or {}):
+                    logger.info(
+                        "Skipping pull request {0} because it wasn't modified since last backup".format(
+                            number
+                        )
                     )
-                )
-                continue
+                    continue
+                # Backfill without replacing previously saved details with a summary.
+                if existing_pull and not args.include_pull_details:
+                    pull = pulls[number] = {**existing_pull, **pull}
 
         should_fetch_non_review_data = pull_is_due_for_repository_checkpoint(pull)
         if (
