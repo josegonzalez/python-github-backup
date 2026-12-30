@@ -1,5 +1,5 @@
 # Linting & Formatting
-autopep8==2.3.2
+autopep8==2.4.0
 black==26.12.0
 flake8==7.5.0
 
