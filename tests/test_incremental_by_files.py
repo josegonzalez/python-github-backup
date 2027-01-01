@@ -122,6 +122,48 @@ def test_discussion_skip_compares_in_utc(
     assert title == ("updated" if refetched else "stored")
 
 
+@pytest.mark.parametrize(
+    "option, missing",
+    [
+        ("include_pull_comments", "comment_regular_data"),
+        ("include_pull_comments", "comment_data"),
+        ("include_pull_commits", "commit_data"),
+        ("include_pull_reviews", "review_data"),
+    ],
+)
+def test_pull_backfills_missing_data_once(
+    create_args, tmp_path, monkeypatch, option, missing
+):
+    pull_file = tmp_path / "pulls" / "1.json"
+    pull_file.parent.mkdir()
+    written_at = calendar.timegm((2026, 7, 1, 14, 0, 0))
+    stored = {
+        key: [] for key in github_backup.PULL_OPTIONAL_DATA_KEYS if key != missing
+    }
+    stored.update(number=1, updated_at=UPDATED_AT, additions=42)
+    pull_file.write_text(json.dumps(stored))
+    calls = []
+
+    def retrieve(args, template, **kwargs):
+        if template.endswith("/pulls"):
+            return [{"number": 1, "updated_at": UPDATED_AT}]
+        calls.append(template)
+        return []
+
+    monkeypatch.setattr(github_backup, "retrieve_data", retrieve)
+    args = create_args(include_pulls=True, incremental_by_files=True, **{option: True})
+    for _ in range(2):
+        os.utime(pull_file, (written_at, written_at))
+        github_backup.backup_pulls(
+            args,
+            str(tmp_path),
+            {"full_name": "owner/repo"},
+            "https://api.github.com/repos",
+        )
+        assert json.loads(pull_file.read_text()) == {**stored, missing: []}
+    assert len(calls) == (2 if option == "include_pull_comments" else 1)
+
+
 def test_checkpoint_fallback_time_is_utc(east_of_utc):
     before = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     checkpoint = github_backup.get_repository_checkpoint_time({})
